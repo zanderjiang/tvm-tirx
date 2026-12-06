@@ -70,6 +70,8 @@ Available CMake options (see `CMakeLists.txt
 - ``TVM_TIRX_USE_LLVM`` -- Prefer the build Python's static LLVM SDK, or select an
   explicit ``LLVM_DIR`` / ``llvm-config`` command (default: ``ON``). ``OFF`` disables LLVM.
 - ``TVM_TIRX_USE_CUDA`` -- Enable the CUDA runtime (default: ``AUTO``).
+- ``TVM_TIRX_STRICT_FLOAT`` -- Build the compiler with preserved float equations and
+  explicitly rounded CUDA lowering (default ``OFF``).
 - ``TVM_TIRX_USE_METAL`` -- Enable the Metal runtime on macOS (default: ``OFF``).
 - ``TVM_TIRX_USE_Z3`` -- Enable the Z3 solver (default: ``AUTO``).
 - ``TVM_TIRX_USE_RUST`` -- Build the operators written in Rust (``rust/``) with cargo
@@ -101,6 +103,34 @@ Verify the installation:
       uv run --no-sync tvm-tirx-config --libs runtime       # Core runtime
       uv run --no-sync tvm-tirx-config --libs runtime cuda  # Core and CUDA runtimes (CUDA build)
       uv run --no-sync tvm-tirx-config --ldflags            # Library search paths
+
+Strict floating-point CUDA builds
+--------------------------------
+
+The default build keeps the stock arithmetic constructor, analyzer and CUDA literal
+printing behavior. Select the build-wide strict option when a pipeline needs to retain
+floating add, subtract, multiply and divide nodes from their original construction.
+Integer and index folding is available in both builds.
+
+.. code-block:: bash
+
+   CMAKE_ARGS="-DTVM_TIRX_STRICT_FLOAT=ON -DTVM_TIRX_USE_CUDA=ON" \
+     uv sync --no-default-groups --group test --group cuda --reinstall-package apache-tvm-tirx
+   uv run --no-sync python -c "from tvm_tirx.backend.cuda.transform import strict_float_enabled; print(strict_float_enabled())"
+   uv run --no-sync pytest -q tests/python/sym tests/python/ir tests/python/backend/cuda/codegen/test_strict_float.py
+
+A strict pipeline explicitly applies
+``tvm_tirx.backend.cuda.transform.LowerStrictFloat()(module)`` before normal TIRx lowering.
+This selects rounded scalar FP16, BF16, FP32 and FP64 CUDA operations. The build also
+emits finite FP64 literals in hexadecimal and converts binary64 literals directly to
+FP16 or BF16. Pass ``--fmad=false``, ``--ftz=false``, ``--prec-div=true`` and
+``--prec-sqrt=true`` in the CUDA target's ``backend_config["cuda"]["nvcc"]`` list.
+
+The native pass exists only in the strict build. Requesting it from a default
+build raises an error. NVCC 12.8 or newer enables the Blackwell PTX tests. The
+word-level GPU test additionally requires an SM100 device. To exercise the
+default behavior, rebuild with ``-DTVM_TIRX_STRICT_FLOAT=OFF`` and rerun the
+same tests.
 
 Build with CMake
 ----------------

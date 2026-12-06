@@ -20,6 +20,7 @@ import tvm_ffi
 import tvm_tirx
 import tvm_tirx.testing
 from tvm_tirx import tirx
+from tvm_tirx.backend.cuda.transform import strict_float_enabled
 from tvm_tirx.script import tirx as T
 
 
@@ -203,14 +204,20 @@ def test_fp16_const_fold():
     one = tvm_tirx.tirx.const(1, "float16")
     half = tvm_tirx.tirx.const(0.5, "float16")
 
-    ck.verify(zero + half, half)
-    ck.verify(half - zero, half)
-
-    ck.verify(zero * half, zero)
-    ck.verify(half * one, half)
-
-    ck.verify(half / one, half)
-    ck.verify(zero / half, zero)
+    # Build the expected operator directly, bypassing the eager arithmetic helpers.
+    prim = tvm_tirx.ir.prim
+    for expr, source, folded in (
+        (zero + half, prim.Add(zero, half), half),
+        (half - zero, prim.Sub(half, zero), half),
+        (zero * half, prim.Mul(zero, half), zero),
+        (half * one, prim.Mul(half, one), half),
+        (half / one, prim.Div(half, one), half),
+        (zero / half, prim.Div(zero, half), zero),
+    ):
+        expected = source if strict_float_enabled() else folded
+        assert isinstance(expr, type(expected))
+        assert tvm_ffi.structural_equal(expr, expected)
+        ck.verify(expr, expected)
 
 
 def test_floormod_simplify():

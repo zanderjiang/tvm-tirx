@@ -1764,12 +1764,15 @@ void CodeGenCUDA::Dispatch_(const prim::SelectObj* op, std::ostream& os) {
 
 inline void PrintConst(const FloatImmObj* op, std::ostream& os, CodeGenCUDA* p) {  // NOLINT(*)
   PrimType op_ty = op->ty.as_or_throw<PrimType>();
-  // Type code is kBFloat
-  if (op_ty.MatchesElementType(DLDataTypeCode::kDLBfloat, 16)) {
-    os << "__double2bfloat16(";
-    FloatImm literal(PrimType::Float(64), op->value);
+  // Strict mode rounds a binary64 literal directly to the requested 16-bit type.
+  auto narrow = [&](const char* from_float, const char* from_double) {
+    os << (TVM_TIRX_STRICT_FLOAT ? from_double : from_float) << '(';
+    FloatImm literal(PrimType::Float(TVM_TIRX_STRICT_FLOAT ? 64 : 32), op->value);
     PrintConst(literal.get(), os, p);
     os << ')';
+  };
+  if (op_ty.MatchesElementType(DLDataTypeCode::kDLBfloat, 16)) {
+    narrow("__float2bfloat16_rn", "__double2bfloat16");
     return;
   }
   // Type code is kFloat8_e5m2 or kE4M4Float
@@ -1793,8 +1796,10 @@ inline void PrintConst(const FloatImmObj* op, std::ostream& os, CodeGenCUDA* p) 
       } else if (std::isnan(op->value)) {
         temp << "CUDART_NAN";
         p->codegen_tags_.insert("math_constants");
-      } else {
+      } else if (TVM_TIRX_STRICT_FLOAT) {
         temp << std::hexfloat << op->value;
+      } else {
+        temp << std::fixed << std::setprecision(15) << op->value;
       }
       p->MarkConst(temp.str());
       os << temp.str();
@@ -1820,10 +1825,7 @@ inline void PrintConst(const FloatImmObj* op, std::ostream& os, CodeGenCUDA* p) 
       break;
     }
     case 16: {
-      os << "__double2half(";
-      FloatImm literal(PrimType::Float(64), op->value);
-      PrintConst(literal.get(), os, p);
-      os << ')';
+      narrow("__float2half_rn", "__double2half");
       break;
     }
     default:

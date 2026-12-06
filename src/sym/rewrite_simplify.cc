@@ -256,7 +256,10 @@ UnchangedOr<PrimExpr> RewriteSimplifier::Impl::Mutate_(const prim::AddObj* op,
                                                        InplaceMode inplace_mode) {
   PrimExpr ret =
       SimplifierBase::Mutate_(op, inplace_mode).ValueOrUnchanged(ffi::GetRef<PrimExpr>(op));
-  if (ret.ty().MatchesCode(DLDataTypeCode::kDLFloat, DLDataTypeCode::kDLBfloat)) return ret;
+  if (TVM_TIRX_STRICT_FLOAT &&
+      ret.ty().MatchesCode(DLDataTypeCode::kDLFloat, DLDataTypeCode::kDLBfloat)) {
+    return ret;
+  }
   op = ret.as<prim::AddObj>();
   if (auto const_res = TryConstFold<prim::Add>(op->a, op->b)) return *std::move(const_res);
   // Pattern var to match any expression
@@ -396,7 +399,10 @@ UnchangedOr<PrimExpr> RewriteSimplifier::Impl::Mutate_(const prim::SubObj* op,
                                                        InplaceMode inplace_mode) {
   PrimExpr ret =
       SimplifierBase::Mutate_(op, inplace_mode).ValueOrUnchanged(ffi::GetRef<PrimExpr>(op));
-  if (ret.ty().MatchesCode(DLDataTypeCode::kDLFloat, DLDataTypeCode::kDLBfloat)) return ret;
+  if (TVM_TIRX_STRICT_FLOAT &&
+      ret.ty().MatchesCode(DLDataTypeCode::kDLFloat, DLDataTypeCode::kDLBfloat)) {
+    return ret;
+  }
   op = ret.as<prim::SubObj>();
   if (auto const_res = TryConstFold<prim::Sub>(op->a, op->b)) return *std::move(const_res);
   // Pattern var to match any expression
@@ -588,7 +594,10 @@ UnchangedOr<PrimExpr> RewriteSimplifier::Impl::Mutate_(const prim::MulObj* op,
                                                        InplaceMode inplace_mode) {
   PrimExpr ret =
       SimplifierBase::Mutate_(op, inplace_mode).ValueOrUnchanged(ffi::GetRef<PrimExpr>(op));
-  if (ret.ty().MatchesCode(DLDataTypeCode::kDLFloat, DLDataTypeCode::kDLBfloat)) return ret;
+  if (TVM_TIRX_STRICT_FLOAT &&
+      ret.ty().MatchesCode(DLDataTypeCode::kDLFloat, DLDataTypeCode::kDLBfloat)) {
+    return ret;
+  }
   op = ret.as<prim::MulObj>();
   if (auto const_res = TryConstFold<prim::Mul>(op->a, op->b)) return *std::move(const_res);
   // Pattern var to match any expression
@@ -630,7 +639,10 @@ UnchangedOr<PrimExpr> RewriteSimplifier::Impl::Mutate_(const prim::DivObj* op,
                                                        InplaceMode inplace_mode) {
   PrimExpr ret =
       SimplifierBase::Mutate_(op, inplace_mode).ValueOrUnchanged(ffi::GetRef<PrimExpr>(op));
-  if (ret.ty().MatchesCode(DLDataTypeCode::kDLFloat, DLDataTypeCode::kDLBfloat)) return ret;
+  if (TVM_TIRX_STRICT_FLOAT &&
+      ret.ty().MatchesCode(DLDataTypeCode::kDLFloat, DLDataTypeCode::kDLBfloat)) {
+    return ret;
+  }
   op = ret.as<prim::DivObj>();
   if (auto const_res = TryConstFold<prim::Div>(op->a, op->b)) return *std::move(const_res);
   // Pattern var to match any expression

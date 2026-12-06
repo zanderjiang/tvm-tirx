@@ -453,13 +453,13 @@ bool IsPowerOfTwoInt(const PrimExpr& x, int* shift) {
 
 }  // namespace prim
 
-// Floating arithmetic belongs to the target. Eager symbolic identities can change
-// signed zero or discard NaNs before a compiler ever sees the source equation.
-// Keep the normal type matching and all integer/index constant folding.
+// In a strict build, keep float equations for the target. Eager identities can
+// change signed zero or discard NaNs before a compiler sees the operation.
 template <typename Op>
 static PrimExpr MakeArithmetic(PrimExpr a, PrimExpr b, Location loc) {
   BinaryOpMatchTypes(a, b, loc);
-  if (!a.ty().MatchesCode(DLDataTypeCode::kDLFloat, DLDataTypeCode::kDLBfloat)) {
+  if (!TVM_TIRX_STRICT_FLOAT ||
+      !a.ty().MatchesCode(DLDataTypeCode::kDLFloat, DLDataTypeCode::kDLBfloat)) {
     if (auto ret = prim::TryConstFold<Op>(a, b)) return ret.value();
   }
   return Op(a, b, loc);

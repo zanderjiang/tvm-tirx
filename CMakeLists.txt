@@ -54,6 +54,7 @@ if(PROJECT_IS_TOP_LEVEL)
   tvm_tirx_option(TVM_TIRX_BUILD_TESTS BOOL OFF "Build C++ tests")
   tvm_tirx_option(TVM_TIRX_BUILD_PYTHON_MODULE BOOL OFF "Build the Python package with scikit-build-core")
 endif()
+tvm_tirx_option(TVM_TIRX_STRICT_FLOAT BOOL OFF "Preserve floating-point equations for explicitly rounded CUDA lowering")
 tvm_tirx_option(TVM_TIRX_USE_THREADS BOOL ON "Build with thread support")
 tvm_tirx_option(TVM_TIRX_USE_CUSTOM_LOGGING BOOL OFF "Use user-defined logging implementations")
 
@@ -195,6 +196,12 @@ file(GLOB CODEGEN_SRCS CONFIGURE_DEPENDS
   src/backend/webgpu/codegen/*.cc
     )
 
+# Only these compiler sources change behavior across floating-point build modes.
+set_property(SOURCE src/ir/prim/op.cc src/sym/rewrite_simplify.cc src/backend/cuda/codegen/codegen_cuda.cc
+  APPEND PROPERTY COMPILE_DEFINITIONS TVM_TIRX_STRICT_FLOAT=$<BOOL:${TVM_TIRX_STRICT_FLOAT}>)
+if(NOT TVM_TIRX_STRICT_FLOAT)
+  list(REMOVE_ITEM CODEGEN_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/src/backend/cuda/transform/lower_strict_float.cc")
+endif()
 list(APPEND COMPILER_SRCS ${CODEGEN_SRCS})
 # Core runtime sources, extended by the backend modules.
 file(GLOB RUNTIME_SRCS CONFIGURE_DEPENDS

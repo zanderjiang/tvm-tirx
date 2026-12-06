@@ -21,6 +21,7 @@ import tvm_tirx
 import tvm_tirx.ir
 import tvm_tirx.testing
 from tvm_tirx import tirx
+from tvm_tirx.backend.cuda.transform import strict_float_enabled
 
 
 def test_simplify_reshape_flattened_index():
@@ -72,7 +73,9 @@ def test_can_prove_self_equal_to_self(dtype):
     ana = tvm_tirx.sym.Analyzer()
 
     n = tirx.Var("n", dtype)
-    assert ana.can_prove_equal(n, n)
+    # This query simplifies n - n. A strict build preserves float subtraction.
+    expected = not (strict_float_enabled() and dtype.startswith("float"))
+    assert bool(ana.can_prove_equal(n, n)) == expected
 
 
 def test_simplify_symbolic_comparison():

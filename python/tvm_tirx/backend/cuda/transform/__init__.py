@@ -20,6 +20,27 @@
 
 from tvm_ffi import get_global_func
 
+_STRICT_FLOAT_PASS = "tirx.backend.cuda.transform.LowerStrictFloat"
+
+
+def strict_float_enabled() -> bool:
+    """Whether the loaded compiler was built to preserve floating-point equations."""
+    return get_global_func(_STRICT_FLOAT_PASS, allow_missing=True) is not None
+
+
+def LowerStrictFloat():
+    """Select explicitly rounded scalar CUDA arithmetic in a strict-float build.
+
+    Apply before the ordinary TIRx pipeline, while scalar equations are still
+    present. Build with CMake option TVM_TIRX_STRICT_FLOAT=ON to enable this pass.
+    """
+    factory = get_global_func(_STRICT_FLOAT_PASS, allow_missing=True)
+    if factory is None:
+        raise RuntimeError(
+            "LowerStrictFloat requires a compiler built with -DTVM_TIRX_STRICT_FLOAT=ON"
+        )
+    return factory()
+
 
 def LowerIket():
     """Lower frontend-only NVIDIA IKET annotations.
@@ -162,4 +183,11 @@ def SpecializeEntryHelpers():
     return get_global_func("tirx.backend.cuda.transform.SpecializeEntryHelpers")()
 
 
-__all__ = ["BindBackendConfig", "LowerIket", "SpecializeDeviceHelpers", "SpecializeEntryHelpers"]
+__all__ = [
+    "BindBackendConfig",
+    "LowerIket",
+    "LowerStrictFloat",
+    "SpecializeDeviceHelpers",
+    "SpecializeEntryHelpers",
+    "strict_float_enabled",
+]

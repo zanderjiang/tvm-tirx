@@ -25,6 +25,7 @@ import tvm_ffi
 import tvm_tirx
 import tvm_tirx.testing
 from tvm_tirx import tirx
+from tvm_tirx.backend.cuda.transform import strict_float_enabled
 from tvm_tirx.script import tirx as T
 from tvm_tirx.tirx import floordiv as fld
 from tvm_tirx.tirx import floormod as flm
@@ -44,6 +45,14 @@ class TestCase:
         self.before = self._convert(before)
         self.expected = self._convert(expected)
         self.preconditions = preconditions
+
+    @classmethod
+    def float_rewrite(cls, before, expected, source_op):
+        # Strict builds retain these operations for target-side rounding.
+        if strict_float_enabled():
+            assert isinstance(before, source_op)
+            return cls(before, before)
+        return cls(before, expected)
 
     @staticmethod
     def _convert(expr):
@@ -160,10 +169,11 @@ class TestVector(BaseCompare):
             tvm_tirx.ir.prim.vector_expr.Broadcast(0, tirx.vscale() * 8) + y,
             tvm_tirx.ir.prim.vector_expr.Broadcast(y, tirx.vscale() * 8),
         ),
-        TestCase(
+        TestCase.float_rewrite(
             tvm_tirx.ir.prim.vector_expr.Ramp(x, 1, 4).astype("float32x4")
             + tvm_tirx.ir.prim.vector_expr.Broadcast(0.0, 4),
             tvm_tirx.ir.prim.vector_expr.Ramp(x, 1, 4).astype("float32x4"),
+            tvm_tirx.ir.prim.Add,
         ),
         # Sub rules
         TestCase(
@@ -193,9 +203,10 @@ class TestVector(BaseCompare):
             tvm_tirx.ir.prim.vector_expr.Broadcast(0, 4) * x,
             tvm_tirx.ir.prim.vector_expr.Broadcast(0, 4),
         ),
-        TestCase(
+        TestCase.float_rewrite(
             tvm_tirx.ir.prim.vector_expr.Broadcast(0.0, 4) * x,
             tvm_tirx.ir.prim.vector_expr.Broadcast(0.0, 4),
+            tvm_tirx.ir.prim.Mul,
         ),
         ## DivMod rules
         # trunc div
@@ -1739,7 +1750,7 @@ class TestSubBufferload(BaseCompare):
 
     @pytest.fixture(
         params=[
-            TestCase(load - load, 0.0),
+            TestCase.float_rewrite(load - load, 0.0, tvm_tirx.ir.prim.Sub),
         ],
         scope="session",
     )
