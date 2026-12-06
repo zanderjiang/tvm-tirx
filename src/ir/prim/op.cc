@@ -453,12 +453,22 @@ bool IsPowerOfTwoInt(const PrimExpr& x, int* shift) {
 
 }  // namespace prim
 
+// Floating arithmetic belongs to the target. Eager symbolic identities can change
+// signed zero or discard NaNs before a compiler ever sees the source equation.
+// Keep the normal type matching and all integer/index constant folding.
+template <typename Op>
+static PrimExpr MakeArithmetic(PrimExpr a, PrimExpr b, Location loc) {
+  BinaryOpMatchTypes(a, b, loc);
+  if (!a.ty().MatchesCode(DLDataTypeCode::kDLFloat, DLDataTypeCode::kDLBfloat)) {
+    if (auto ret = prim::TryConstFold<Op>(a, b)) return ret.value();
+  }
+  return Op(a, b, loc);
+}
+
 PrimExpr operator+(PrimExpr a, PrimExpr b) { return add(a, b); }
 
 PrimExpr add(PrimExpr a, PrimExpr b, Location loc) {
-  BinaryOpMatchTypes(a, b, loc);
-  if (auto ret = prim::TryConstFold<prim::Add>(a, b)) return ret.value();
-  return prim::Add(a, b, loc);
+  return MakeArithmetic<prim::Add>(a, b, loc);
 }
 
 // negation
@@ -480,22 +490,16 @@ PrimExpr neg(PrimExpr a, Location loc) {
 PrimExpr operator-(PrimExpr a, PrimExpr b) { return sub(a, b); }
 
 PrimExpr sub(PrimExpr a, PrimExpr b, Location loc) {
-  BinaryOpMatchTypes(a, b, loc);
-  if (auto ret = prim::TryConstFold<prim::Sub>(a, b)) return ret.value();
-  return prim::Sub(a, b, loc);
+  return MakeArithmetic<prim::Sub>(a, b, loc);
 }
 
 PrimExpr operator*(PrimExpr a, PrimExpr b) { return mul(a, b); }
 PrimExpr mul(PrimExpr a, PrimExpr b, Location loc) {
-  BinaryOpMatchTypes(a, b, loc);
-  if (auto ret = prim::TryConstFold<prim::Mul>(a, b)) return ret.value();
-  return prim::Mul(a, b, loc);
+  return MakeArithmetic<prim::Mul>(a, b, loc);
 }
 
 PrimExpr div(PrimExpr a, PrimExpr b, Location loc) {
-  BinaryOpMatchTypes(a, b, loc);
-  if (auto ret = prim::TryConstFold<prim::Div>(a, b)) return ret.value();
-  return prim::Div(a, b, loc);
+  return MakeArithmetic<prim::Div>(a, b, loc);
 }
 
 PrimExpr truncdiv(PrimExpr a, PrimExpr b, Location loc) {

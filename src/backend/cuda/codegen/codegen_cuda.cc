@@ -1766,9 +1766,9 @@ inline void PrintConst(const FloatImmObj* op, std::ostream& os, CodeGenCUDA* p) 
   PrimType op_ty = op->ty.as_or_throw<PrimType>();
   // Type code is kBFloat
   if (op_ty.MatchesElementType(DLDataTypeCode::kDLBfloat, 16)) {
-    os << "__float2bfloat16_rn" << '(';
-    FloatImm const_f32 = FloatImm(PrimType::Float(32), op->value);
-    PrintConst(const_f32.get(), os, p);
+    os << "__double2bfloat16(";
+    FloatImm literal(PrimType::Float(64), op->value);
+    PrintConst(literal.get(), os, p);
     os << ')';
     return;
   }
@@ -1794,7 +1794,7 @@ inline void PrintConst(const FloatImmObj* op, std::ostream& os, CodeGenCUDA* p) 
         temp << "CUDART_NAN";
         p->codegen_tags_.insert("math_constants");
       } else {
-        temp << std::fixed << std::setprecision(15) << op->value;
+        temp << std::hexfloat << op->value;
       }
       p->MarkConst(temp.str());
       os << temp.str();
@@ -1820,9 +1820,9 @@ inline void PrintConst(const FloatImmObj* op, std::ostream& os, CodeGenCUDA* p) 
       break;
     }
     case 16: {
-      os << "__float2half_rn" << '(';
-      FloatImm const_f32 = FloatImm(PrimType::Float(32), op->value);
-      PrintConst(const_f32.get(), os, p);
+      os << "__double2half(";
+      FloatImm literal(PrimType::Float(64), op->value);
+      PrintConst(literal.get(), os, p);
       os << ')';
       break;
     }
